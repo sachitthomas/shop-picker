@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Shop Picker App</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/@alpinejs/persist@3.x.x/dist/cdn.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+</head>
+<body class="bg-gray-100 min-h-screen text-gray-800 antialiased" x-data="shopApp()" x-init="$watch('items', value => localStorage.setItem('SHOP_ITEMS', JSON.stringify(value)))">
+    <header class="bg-blue-600 text-white shadow-md sticky top-0 z-50 p-4">
+        <div class="max-w-6xl mx-auto flex justify-between items-center">
+            <h1 class="text-xl font-bold tracking-wide flex items-center gap-2">🛒 Shop Picker</h1>
+            <span class="bg-blue-700 text-xs px-3 py-1 rounded-full font-semibold" x-text="`${items.filter(i => i.status === 'Selected').length} Selected`"></span>
+        </div>
+    </header>
+    <main class="max-w-6xl mx-auto p-4 md:p-6 grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <section class="lg:col-span-1">
+            <div class="bg-white p-5 rounded-2xl shadow-sm border border-gray-200 sticky top-20">
+                <h2 class="text-lg font-bold mb-4 text-gray-700">➕ Add New Item</h2>
+                <div class="space-y-4">
+                    <div>
+                        <label class="block text-xs font-semibold uppercase text-gray-500 mb-1">Image URL</label>
+                        <input type="text" x-model="newItem.url" placeholder="Paste image link here..." class="w-full px-3 py-2 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm">
+                    </div>
+                    <div class="flex items-center justify-between text-xs text-gray-400 my-1 font-bold">— OR —</div>
+                    <div>
+                        <label class="block text-xs font-semibold uppercase text-gray-500 mb-1">Upload Photo</label>
+                        <input type="file" @change="handleFileUpload" accept="image/*" class="w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 cursor-pointer">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold uppercase text-gray-500 mb-1">Item Name</label>
+                        <input type="text" x-model="newItem.name" placeholder="e.g., Apples" class="w-full px-3 py-2 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold uppercase text-gray-500 mb-1">Quantity Needed</label>
+                        <input type="number" min="1" x-model.number="newItem.needed" class="w-full px-3 py-2 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm">
+                    </div>
+                    <button @click="addItem()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-medium py-2.5 rounded-xl transition shadow-sm cursor-pointer text-sm">Add to List</button>
+                </div>
+            </div>
+        </section>
+        <section class="lg:col-span-2 space-y-4">
+            <div class="flex gap-2 overflow-x-auto pb-2">
+                <template x-for="tab in ['All', 'Selected', 'Undecided', 'Skip']">
+                    <button @click="filterStatus = tab" :class="filterStatus === tab ? 'bg-gray-800 text-white' : 'bg-white text-gray-600 border border-gray-200'" class="px-4 py-1.5 rounded-full text-xs font-medium transition cursor-pointer" x-text="tab"></button>
+                </template>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <template x-for="(item, index) in filteredItems" :key="item.id">
+                    <div class="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden flex flex-col justify-between" :class="{'opacity-60 grayscale-[30%]': item.status === 'Skip', 'border-green-500 ring-1 ring-green-500': item.picked >= item.needed}">
+                        <div class="relative bg-gray-100 aspect-video w-full flex items-center justify-center overflow-hidden">
+                            <template x-if="item.image"><img :src="item.image" class="w-full h-full object-cover"></template>
+                            <template x-if="!item.image"><span class="text-gray-400 text-3xl">📦</span></template>
+                            <button @click="deleteItem(item.id)" class="absolute top-2 right-2 bg-red-500/80 text-white p-1.5 rounded-full text-xs">✕</button>
+                        </div>
+                        <div class="p-4 space-y-3 flex-1 flex flex-col justify-between">
+                            <div>
+                                <h3 class="font-bold text-gray-800 text-base" x-text="item.name"></h3>
+                                <div class="mt-2">
+                                    <select x-model="item.status" class="w-full text-xs font-semibold py-1.5 px-2 rounded-lg border cursor-pointer">
+                                        <option value="Undecided">🟡 Undecided</option>
+                                        <option value="Selected">🟢 Selected</option>
+                                        <option value="Skip">⚫ Skip</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="pt-2 border-t border-gray-100 flex items-center justify-between">
+                                <div class="text-xs text-gray-500">Needed: <span class="font-bold text-gray-800" x-text="item.needed"></span></div>
+                                <div class="flex items-center gap-2">
+                                    <button @click="if(item.picked > 0) item.picked--" class="bg-gray-200 text-gray-700 w-7 h-7 rounded-lg font-bold">-</button>
+                                    <div class="text-center min-w-[2rem]">
+                                        <span class="text-sm font-bold block" x-text="item.picked"></span>
+                                        <span class="text-[10px] text-gray-400 uppercase">Picked</span>
+                                    </div>
+                                    <button @click="item.picked++" class="bg-blue-600 text-white w-7 h-7 rounded-lg font-bold">+</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </template>
+            </div>
+        </section>
+    </main>
+    <script>
+        function shopApp() {
+            return {
+                items: JSON.parse(localStorage.getItem('SHOP_ITEMS')) || [],
+                filterStatus: 'All',
+                newItem: { name: '', url: '', image: '', needed: 1, picked: 0, status: 'Undecided' },
+                handleFileUpload(e) {
+                    const file = e.target.files[0];
+                    if (!file) return;
+                    const reader = new FileReader();
+                    reader.onload = (event) => { this.newItem.image = event.target.result; };
+                    reader.readAsDataURL(file);
+                },
+                addItem() {
+                    if (!this.newItem.name.trim()) return alert('Give your item a name!');
+                    this.items.push({
+                        id: Date.now(),
+                        name: this.newItem.name,
+                        image: this.newItem.image || this.newItem.url || '',
+                        needed: this.newItem.needed || 1,
+                        picked: 0,
+                        status: this.newItem.status
+                    });
+                    this.newItem.name = ''; this.newItem.url = ''; this.newItem.image = ''; this.newItem.needed = 1;
+                },
+                deleteItem(id) { this.items = this.items.filter(item => item.id !== id); },
+                get filteredItems() {
+                    if (this.filterStatus === 'All') return this.items;
+                    return this.items.filter(item => item.status === this.filterStatus);
+                }
+            }
+        }
+    </script>
+</body>
+</html>
